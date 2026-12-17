@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en" class="govuk-template">
+<head>
+<meta charset="utf-8">
+<title>Initial notices</title>
+<meta name="claude:search" content="A clickable mock-up of a council building control back office for processing initial notices from registered building control approvers. Officers see a case list sorted by deadline, search closed notices by number or address with type-ahead suggestions and page through them, open a case to see its two checks and history, and record whether the notice is acceptable. Built with GOV.UK Frontend components: tables, task list, summary cards, radios and notification banners.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/govuk-frontend@6.6.0/dist/govuk/govuk-frontend.min.css">
+<style>
+:root{color-scheme:light}
+body.govuk-template__body{font-family:arial,sans-serif}
+/* wider page grid so the case list table has more room; other pages keep the standard 960px reading width */
+.govuk-width-container{max-width:min(1200px,calc(100% - 30px))}
+@media (min-width:641px){.govuk-width-container{max-width:min(1200px,calc(100% - 60px))}}
+.govuk-main-wrapper.narrow{max-width:960px}
+.search-row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.q-wrap{flex:0 1 30em}
+.table-wrap{overflow-x:auto}
+.case-table{table-layout:fixed;min-width:780px}
+.govuk-table td .govuk-tag,.govuk-task-list .govuk-tag{white-space:nowrap}
+.days{display:block;width:fit-content;margin-top:8px}
+.govuk-back-link{margin-bottom:32px}
+.govuk-task-list__status{vertical-align:middle}
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/accessible-autocomplete@3.0.2/dist/accessible-autocomplete.min.css">
+</head>
+<body class="govuk-template__body govuk-frontend-supported">
+<a href="#main-content" class="govuk-skip-link" id="skip">Skip to main content</a>
+
+<header class="govuk-generic-header">
+  <div class="govuk-generic-header__container govuk-width-container">
+    <div class="govuk-generic-header__logo">
+      <a href="#open" class="govuk-generic-header__homepage-link"><svg width="28" height="30" viewBox="0 0 28 30" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="margin-right:10px"><circle cx="13.5549" cy="4.21349" r="4.21349"/><circle cx="13.5549" cy="25.7865" r="4.21349"/><circle cx="22.8963" cy="9.6068" r="4.21349"/><circle cx="4.2135" cy="20.3932" r="4.21349"/><circle cx="22.8963" cy="20.3932" r="4.21349"/><circle cx="4.21351" cy="9.60674" r="4.21349"/></svg>Building control</a>
+    </div>
+  </div>
+</header>
+<section class="govuk-service-navigation" aria-label="Service information" data-module="govuk-service-navigation">
+  <div class="govuk-width-container">
+    <div class="govuk-service-navigation__container">
+      <nav aria-label="Menu" class="govuk-service-navigation__wrapper">
+        <ul class="govuk-service-navigation__list" id="nav">
+          <li class="govuk-service-navigation__item govuk-service-navigation__item--active">
+            <a class="govuk-service-navigation__link" href="#open" aria-current="page"><strong class="govuk-service-navigation__active-fallback">Initial notices</strong></a>
+          </li>
+          <li class="govuk-service-navigation__item"><a class="govuk-service-navigation__link" href="#open">Sign out</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</section>
+
+<div class="govuk-width-container">
+  <main class="govuk-main-wrapper" id="main-content" tabindex="-1">
+    <p class="govuk-body">Loading…</p>
+  </main>
+</div>
+
+<footer class="govuk-footer">
+  <div class="govuk-width-container">
+    <div class="govuk-footer__meta">
+      <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
+        <p class="govuk-body-s govuk-!-margin-bottom-0">Improving Local Authority Building Control. Sample content, not real cases.</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/accessible-autocomplete@3.0.2/dist/accessible-autocomplete.min.js"></script>
+<script>
+{
+const ME = 'Alex Morgan';
+const HOLIDAYS = ['2026-12-25','2026-12-28','2027-01-01','2027-04-02','2027-04-05','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'];
+
+/* ---------- dates ---------- */
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = (() => { const d = new Date(); d.setHours(0,0,0,0); return d; })();
+const isWorking = d => d.getDay() !== 0 && d.getDay() !== 6 && !HOLIDAYS.includes(iso(d));
+function shiftWorking(from, n){
+  const d = new Date(from); const step = n < 0 ? -1 : 1; let left = Math.abs(n);
+  while (left > 0){ d.setDate(d.getDate()+step); if (isWorking(d)) left--; }
+  return d;
+}
+function workingDaysUntil(target){
+  const t = new Date(target); t.setHours(0,0,0,0);
+  if (t.getTime() === today.getTime()) return 0;
+  const sign = t > today ? 1 : -1; let n = 0; const d = new Date(today);
+  while (iso(d) !== iso(t)){ d.setDate(d.getDate()+sign); if (isWorking(d)) n += sign; }
+  return n;
+}
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const fmtDate = d => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const fmtTime = d => { let h = d.getHours(), m = String(d.getMinutes()).padStart(2,'0'); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${m}${ap}`; };
+const at = (date, h, m) => { const d = new Date(date); d.setHours(h, m, 0, 0); return d; };
+
+/* receipt: the 5 working days start the day after the notice is received */
+const expiryOf = c => shiftWorking(c.received, 5);
+
+/* ---------- escaping ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+/* ---------- sample data ---------- */
+const RBCAS = [
+  {name:'Brightline Building Control Ltd', reg:'RBCA-0142', regNo:'REG-004217', email:'notices@brightline-bc.example', phone:'020 7946 0018', address:'Unit 4, Canal Wharf, Leeds LS11 5PQ', signatory:'Hannah Whitfield'},
+  {name:'Northcroft Approvals Ltd', reg:'RBCA-0087', regNo:'REG-002963', email:'initialnotices@northcroft.example', phone:'0161 496 0723', address:'2 Mill Yard, Manchester M4 6DE', signatory:'Daniel Okafor'},
+  {name:'Keystone Inspection Services Ltd', reg:'RBCA-0215', regNo:'REG-005108', email:'admin@keystone-is.example', phone:'0117 496 0331', address:'18 Quay Street, Bristol BS1 4DB', signatory:'Ruth Lambert'}
+];
+
+function makeCase(o){
+  const received = shiftWorking(today, -o.ago);
+  const c = {
+    id:o.id, received, rbca:RBCAS[o.rbca],
+    site:{number:o.number, street:o.street, town:'London', postcode:o.postcode, uprn:o.uprn},
+    work:{summary:o.summary, type:o.type, use:o.use, hrb:false, newDwelling:!!o.newDwelling, minor:!!o.minor},
+    person:{name:o.person, address:o.personAddress},
+    client:o.client || null,
+    contractor:o.contractor || null,
+    statements:{localEnactments:'None', optional:o.optional || null, planning:o.planning || null, comms:'No', ex44ZB:false, ex44ZC:false, fso:!!o.fso},
+    drainage:{newConnection:!!o.drain, details:o.drain || null, discharge:o.discharge || null, consultation:!!o.drain},
+    start:{date:shiftWorking(received, 10), fifteen:o.fifteen},
+    consult:{fireReq:!!o.fso, fireDone:!!o.fso, sewerReq:!!o.drain, sewerDone:!!o.drain},
+    checks:{
+      in:{status:o.inStatus || 'not-started', reason:o.inReason || '', by:null, at:null},
+      bsl:{status:o.bslStatus || 'not-started', reason:o.bslReason || '', by:null, at:null}
+    },
+    responseSent:null,
+    log:[{at:at(received, 9, 12 + o.ago), who:'System', what:`Notice received from ${RBCAS[o.rbca].name}`}]
+  };
+  if (o.noticeInvalid){
+    c.checks.in.status = 'notice-invalid'; c.checks.in.reason = o.noticeInvalid;
+    c.checks.bsl.status = 'not-needed';
+    o.inStatus = null; o.bslStatus = null;
+    const d = at(shiftWorking(received, 1), 10, 20);
+    Object.assign(c.checks.in, {by:'Tom Reid', at:d});
+    c.log.push({at:d, who:'Tom Reid', what:`Initial notice check marked as invalid: ${o.noticeInvalid}. Building safety levy check not needed`});
+  }
+  if (o.bslStatus){
+    const d = at(shiftWorking(received, 1), 11, 40);
+    Object.assign(c.checks.bsl, {by:'Priya Shah', at:d});
+    c.log.push({at:d, who:'Priya Shah', what:`Building safety levy check marked as ${o.bslStatus === 'invalid' ? 'rejected' : 'approved'}` + (o.bslReason ? `: ${o.bslReason}` : '')});
+  }
+  if (o.inStatus){
+    const d = at(shiftWorking(received, 1), 14, 5);
+    Object.assign(c.checks.in, {by:'Tom Reid', at:d});
+    c.log.push({at:d, who:'Tom Reid', what:`Initial notice check marked as ${o.inStatus === 'invalid' ? 'rejected' : 'approved'}` + (o.inReason ? `: ${o.inReason}` : '')});
+  }
+  if (o.sent){
+    const d = at(shiftWorking(received, 2), 15, 30);
+    c.responseSent = d;
+    c.log.push({at:d, who:o.noticeInvalid || (o.inStatus === 'valid' && o.bslStatus === 'valid') ? 'Tom Reid' : 'Priya Shah', what:`Response sent to ${RBCAS[o.rbca].name}: ${outcome(c).toLowerCase()}`});
+  }
+  return c;
+}
+const OUTCOMES = {valid:['Notice approved','govuk-tag--green'], invalid:['Notice rejected','govuk-tag--red'], 'notice-invalid':['Notice invalid','govuk-tag--orange']};
+const outcome = c => OUTCOMES[overall(c)][0];
+function overall(c){ if (c.checks.in.status === 'notice-invalid') return 'notice-invalid'; return (c.checks.in.status === 'invalid' || c.checks.bsl.status === 'invalid') ? 'invalid' : 'valid'; }
+
+const cases = [
+  makeCase({id:'IN-2026-0418', ago:5, rbca:0, number:'27', street:'Acre Lane', postcode:'SW2 5SP', uprn:'100023184417', summary:'Single storey rear extension and removal of internal load-bearing wall', type:'Extension', use:'Dwelling house', person:'M. Coleman Builders Ltd', personAddress:'9 Station Approach, Croydon CR0 2RB', fifteen:'Foundations to rear extension', bslStatus:'valid'}),
+  makeCase({id:'IN-2026-0421', ago:4, rbca:1, number:'Flat 3, 112', street:'Brixton Hill', postcode:'SW2 1RS', uprn:'100023190022', summary:'Replacement of windows and internal refurbishment of kitchen and bathroom', type:'Refurbishment', use:'Flat', person:'Homewise Renovations Ltd', personAddress:'41 Market Street, Sutton SM1 1DA', fifteen:'Strip out of kitchen', minor:true}),
+  makeCase({id:'IN-2026-0425', ago:3, rbca:2, number:'Unit 9', street:'Loughborough Road', postcode:'SW9 7SE', uprn:'100023206655', summary:'Change of use of ground floor workshop to 4 flats, with new partitions, drainage and fire separation', type:'Mixed', use:'Residential (4 flats)', person:'Coldharbour Developments Ltd', personAddress:'Suite 2, 60 Borough High Street, London SE1 1XF', fifteen:'Formation of new drainage runs', newDwelling:true, fso:true, drain:'New connection to public foul sewer in Loughborough Road', planning:'Granted', optional:'Regulation 36(2b): water efficiency 110 litres per person per day', inStatus:'valid'}),
+  makeCase({id:'IN-2026-0427', ago:2, rbca:0, number:'5', street:'Stockwell Park Crescent', postcode:'SW9 0DQ', uprn:'100023211230', summary:'Loft conversion with rear dormer', type:'Alteration', use:'Dwelling house', person:'Southside Lofts Ltd', personAddress:'3 Wandle Road, Mitcham CR4 4EP', fifteen:'Steel beam installation at second floor', bslStatus:'invalid', bslReason:'Levy exemption claimed, but no evidence it applies to this work'}),
+  makeCase({id:'IN-2026-0430', ago:1, rbca:1, number:'88', street:'Railton Road', postcode:'SE24 0LD', uprn:'100023225801', summary:'Fit-out of ground floor shop as a café, including new extraction and accessible WC', type:'Alteration', use:'Café', person:'Herne Hill Interiors Ltd', personAddress:'14 Half Moon Lane, London SE24 9HU', fifteen:'Installation of kitchen extraction ductwork', fso:true, planning:'Granted'}),
+  makeCase({id:'IN-2026-0433', ago:0, rbca:2, number:'16', street:'Kennington Road', postcode:'SE11 6QH', uprn:'100023230114', summary:'Two storey side extension', type:'Extension', use:'Dwelling house', person:'Anna Novak', personAddress:'16 Kennington Road, London SE11 6QH', fifteen:'Excavation and foundations', client:{name:'Anna Novak', address:'16 Kennington Road, London SE11 6QH', signatory:'Anna Novak'}, contractor:{name:'Kennington Build Co Ltd', address:'Arch 12, Lambeth Walk, London SE11 6DS'}}),
+  makeCase({id:'IN-2026-0402', ago:9, rbca:1, number:'40', street:'Clapham Park Road', postcode:'SW4 7BB', uprn:'100023160078', summary:'Rear extension and internal alterations', type:'Extension', use:'Dwelling house', person:'Parkview Builders Ltd', personAddress:'8 Bedford Road, London SW4 7HB', fifteen:'Foundations', inStatus:'valid', bslStatus:'valid', sent:true}),
+  makeCase({id:'IN-2026-0398', ago:11, rbca:0, number:'7', street:'Vauxhall Walk', postcode:'SE11 5JT', uprn:'100023150933', summary:'Basement conversion', type:'Alteration', use:'Dwelling house', person:'Deep Space Basements Ltd', personAddress:'22 High Street, Bromley BR1 1EA', fifteen:'Underpinning', inStatus:'invalid', inReason:'Site address is in a neighbouring authority', bslStatus:'valid', sent:true})
+];
+
+/* extra closed notices so the Closed tab shows search and pagination */
+{
+  const streets = [['Ferndale Road','SW4 7RR'],['Tulse Hill','SW2 2HA'],['Kennington Lane','SE11 4HQ'],['Lambeth Walk','SE11 6LX'],['Streatham High Road','SW16 1DA'],['Norwood Road','SE27 9AA'],['Clapham Road','SW9 0JD'],['Atlantic Road','SW9 8HX'],['Leigham Court Road','SW16 2NE'],['Josephine Avenue','SW2 2LA'],['Mayall Road','SE24 0PJ'],['Lansdowne Way','SW8 2PS']];
+  const works = [['Single storey rear extension','Extension','Dwelling house'],['Loft conversion with rear dormer','Alteration','Dwelling house'],['Internal refurbishment and new bathroom','Refurbishment','Flat'],['Shop fit-out','Alteration','Shop'],['Two storey side extension','Extension','Dwelling house'],['Replacement windows and new roof covering','Refurbishment','Dwelling house']];
+  const invalidReasons = ['Site address is in a neighbouring authority','Description of works does not match the type of work','Approver not registered for this type of work','Levy exemption claimed without supporting information'];
+  for (let i = 0; i < 44; i++){
+    const [street, postcode] = streets[i % streets.length];
+    const [summary, type, use] = works[i % works.length];
+    const bad = i % 7 === 3, badLevy = i % 11 === 5;
+    const noticeInvalid = {4:'Not given on the prescribed form', 13:'Notice not signed on behalf of the approver', 26:'Notice not signed on behalf of the approver', 33:'Not given on the prescribed form', 40:'Site plan missing'}[i];
+    cases.push(makeCase({
+      id:`IN-2026-${String(396 - i * 2).padStart(4,'0')}`, ago:12 + Math.floor(i * 1.3), rbca:i % 3,
+      number:String(3 + (i * 7) % 140), street, postcode, uprn:String(100023100000 + i * 3791),
+      summary, type, use, person:'Sample Builders Ltd', personAddress:'1 Sample Street, London SE1 1AA', fifteen:'Foundations',
+      inStatus: bad ? 'invalid' : 'valid', inReason: bad ? invalidReasons[i % 3] : '',
+      bslStatus: badLevy ? 'invalid' : 'valid', bslReason: badLevy ? invalidReasons[3] : '',
+      noticeInvalid, sent:true
+    }));
+  }
+}
+
+/* ---------- shared bits ---------- */
+const STATUS = {
+  'not-started':['Not started','govuk-tag--grey'],
+  'valid':['Approved','govuk-tag--green'],
+  'invalid':['Rejected','govuk-tag--red'],
+  'notice-invalid':['Invalid','govuk-tag--orange']
+};
+const tag = s => s === 'not-needed'
+  ? '<span aria-hidden="true">–</span><span class="govuk-visually-hidden">Not needed</span>'
+  : `<strong class="govuk-tag ${STATUS[s][1]}">${STATUS[s][0]}</strong>`;
+const findCase = id => cases.find(c => c.id.toLowerCase() === String(id).toLowerCase());
+const slug = c => c.id.toLowerCase();
+const addressLine = c => `${c.site.number} ${c.site.street}`;
+const addressFull = c => `${addressLine(c)}, ${c.site.town} ${c.site.postcode}`;
+const yesNo = b => b ? 'Yes' : 'No';
+
+/* table version: only shown when 2 working days or fewer are left; due today and 1 day left are bold red */
+function daysLeftText(c){
+  const n = workingDaysUntil(expiryOf(c));
+  if (n > 2) return '';
+  const label = n < 0 ? 'Deadline passed' : n === 0 ? 'Due today' : n === 1 ? '1 day left' : `${n} days left`;
+  return '<br>' + (n <= 1
+    ? `<strong class="govuk-body-s govuk-!-font-weight-bold" style="color:var(--govuk-error-colour,#ca3535)">${label}</strong>`
+    : `<span class="govuk-body-s" style="color:#505a5f">${label}</span>`);
+}
+function urgency(c){
+  const n = workingDaysUntil(expiryOf(c));
+  if (n < 0) return `<strong class="govuk-tag govuk-tag--red days">Deadline passed</strong>`;
+  if (n === 0) return `<strong class="govuk-tag govuk-tag--red days">Due today</strong>`;
+  if (n === 1) return `<strong class="govuk-tag govuk-tag--red days">1 day left</strong>`;
+  if (n === 2) return `<span class="govuk-body-s govuk-!-margin-bottom-0 days" style="color:#505a5f">2 days left</span>`;
+  return '';
+}
+
+let flash = null;
+let formState = null;
+const main = document.getElementById('main-content');
+
+/* ---------- case list ---------- */
+const PAGE_SIZE = 20;
+let closedQuery = '';
+let closedPage = 1;
+const norm = t => String(t).toLowerCase().replace(/\s+/g, '');
+const matches = (c, q) => !q || [c.id, addressLine(c), c.site.postcode, addressFull(c)].some(v => norm(v).includes(norm(q)));
+
+const ARROW_PREV = '<svg class="govuk-pagination__icon govuk-pagination__icon--prev" xmlns="http://www.w3.org/2000/svg" height="13" width="15" aria-hidden="true" focusable="false" viewBox="0 0 15 13"><path d="m6.5938-0.0078125-6.7266 6.7266 6.7441 6.4062 1.377-1.449-4.1856-3.9768h12.896v-2h-12.984l4.2931-4.293-1.414-1.414z"></path></svg>';
+const ARROW_NEXT = '<svg class="govuk-pagination__icon govuk-pagination__icon--next" xmlns="http://www.w3.org/2000/svg" height="13" width="15" aria-hidden="true" focusable="false" viewBox="0 0 15 13"><path d="m8.107-0.0078125-1.4136 1.414 4.2926 4.293h-12.986v2h12.896l-4.1855 3.9766 1.377 1.4492 6.7441-6.4062-6.7246-6.7266z"></path></svg>';
+
+function pagination(page, pages){
+  if (pages <= 1) return '';
+  /* GOV.UK pattern: first, last, current and its neighbours, with ellipses between */
+  const shown = [...new Set([1, page - 1, page, page + 1, pages])].filter(n => n >= 1 && n <= pages).sort((a,b) => a - b);
+  let items = '', last = 0;
+  for (const n of shown){
+    if (n - last > 1) items += '<li class="govuk-pagination__item govuk-pagination__item--ellipsis">&ctdot;</li>';
+    items += n === page
+      ? `<li class="govuk-pagination__item govuk-pagination__item--current"><a class="govuk-link govuk-pagination__link" href="#closed" data-page="${n}" aria-label="Page ${n}" aria-current="page">${n}</a></li>`
+      : `<li class="govuk-pagination__item"><a class="govuk-link govuk-pagination__link" href="#closed" data-page="${n}" aria-label="Page ${n}">${n}</a></li>`;
+    last = n;
+  }
+  return `<nav class="govuk-pagination" aria-label="Pagination">
+    ${page > 1 ? `<div class="govuk-pagination__prev"><a class="govuk-link govuk-pagination__link" href="#closed" data-page="${page - 1}" rel="prev">${ARROW_PREV}<span class="govuk-pagination__link-title">Previous<span class="govuk-visually-hidden"> page</span></span></a></div>` : ''}
+    <ul class="govuk-pagination__list">${items}</ul>
+    ${page < pages ? `<div class="govuk-pagination__next"><a class="govuk-link govuk-pagination__link" href="#closed" data-page="${page + 1}" rel="next"><span class="govuk-pagination__link-title">Next<span class="govuk-visually-hidden"> page</span></span>${ARROW_NEXT}</a></div>` : ''}
+  </nav>`;
+}
+
+/* type-ahead on the Closed tab search: GDS accessible-autocomplete.
+   Picking a suggestion filters the table to that notice; pressing Search without picking one filters by what was typed. */
+function initTypeahead(closed){
+  const wrap = document.getElementById('q-wrap');
+  if (!window.accessibleAutocomplete || !wrap) return;
+  wrap.innerHTML = '';
+  window.accessibleAutocomplete({
+    element: wrap,
+    id: 'q',
+    name: 'q',
+    defaultValue: closedQuery,
+    minLength: 2,
+    displayMenu: 'inline',
+    confirmOnBlur: false,
+    showNoOptionsFound: true,
+    tNoResults: () => 'No closed notices found',
+    source: (query, populate) => populate(closed.filter(c => matches(c, query)).slice(0, 8)),
+    templates: {
+      inputValue: c => c ? c.id : '',
+      suggestion: c => typeof c === 'string' ? esc(c)
+        : `<strong>${esc(c.id)}</strong> <span style="color:inherit">– ${esc(addressLine(c))}, ${esc(c.site.postcode)}</span>`
+    },
+    onConfirm: c => { if (c) setTimeout(() => { closedQuery = c.id; closedPage = 1; listPage('closed'); }, 0); }
+  });
+  /* Enter with no suggestion highlighted runs a normal search */
+  wrap.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || wrap.querySelector('.autocomplete__option--focused')) return;
+    e.preventDefault(); e.stopPropagation();
+    document.getElementById('closed-search').requestSubmit();
+  }, true);
+}
+
+function listPage(tab){
+  const open = cases.filter(c => !c.responseSent).sort((a,b) => expiryOf(a) - expiryOf(b));
+  const closed = cases.filter(c => c.responseSent).sort((a,b) => b.responseSent - a.responseSent);
+  const isClosed = tab === 'closed';
+
+  let rows = open, searchBlock = '', summary = '', pager = '';
+  if (isClosed){
+    const found = closed.filter(c => matches(c, closedQuery));
+    const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+    closedPage = Math.min(Math.max(1, closedPage), pages);
+    const from = (closedPage - 1) * PAGE_SIZE;
+    rows = found.slice(from, from + PAGE_SIZE);
+    searchBlock = `
+      <form id="closed-search" class="govuk-!-margin-bottom-6" novalidate role="search">
+        <div class="govuk-form-group govuk-!-margin-bottom-0">
+          <label class="govuk-label govuk-label--s" for="q">Search by notice number or address</label>
+          <div class="search-row">
+            <div id="q-wrap" class="q-wrap"><input class="govuk-input" id="q" name="q" type="search" autocomplete="off" spellcheck="false" value="${esc(closedQuery)}"></div>
+            <button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">Search</button>
+          </div>
+        </div>
+        ${closedQuery ? '<p class="govuk-body govuk-!-margin-top-3 govuk-!-margin-bottom-0"><a href="#closed" class="govuk-link" id="clear-search">Clear search</a></p>' : ''}
+      </form>`;
+    summary = !closedQuery ? ''
+      : found.length
+        ? `<p class="govuk-body" role="status"><strong>${found.length}</strong> ${found.length === 1 ? 'result' : 'results'} for ‘${esc(closedQuery)}’</p>`
+        : `<p class="govuk-body" role="status">No closed notices match ‘${esc(closedQuery)}’. Check the notice number or address and try again.</p>`;
+    pager = pagination(closedPage, pages);
+  }
+
+  const tabItem = (key, label, n) => `<li class="govuk-tabs__list-item${tab === key ? ' govuk-tabs__list-item--selected' : ''}"><a class="govuk-tabs__tab" href="#${key}"${tab === key ? ' aria-current="page"' : ''}>${label}${n == null ? '' : ` (${n})`}</a></li>`;
+  const body = rows.map(c => `
+    <tr class="govuk-table__row">
+      <td class="govuk-table__cell" style="white-space:nowrap"><a class="govuk-link" href="#case-${slug(c)}">${esc(c.id)}</a></td>
+      <td class="govuk-table__cell">${esc(addressLine(c))}<br><span class="govuk-body-s" style="color:#505a5f">${esc(c.site.postcode)}</span></td>
+      <td class="govuk-table__cell" style="white-space:nowrap">${isClosed
+        ? `${fmtDate(c.responseSent)}<br><span class="govuk-body-s" style="color:#505a5f">${outcome(c)}</span>`
+        : `${fmtDate(expiryOf(c))}${daysLeftText(c)}`}</td>
+      <td class="govuk-table__cell">${tag(c.checks.in.status)}</td>
+      <td class="govuk-table__cell">${tag(c.checks.bsl.status)}</td>
+    </tr>`).join('');
+
+  const table = rows.length ? `<div class="table-wrap"><table class="govuk-table case-table" id="case-table">
+          <caption class="govuk-table__caption govuk-visually-hidden">${isClosed ? 'Closed' : 'Open'} initial notices</caption>
+          <colgroup><col style="width:17%"><col style="width:29%"><col style="width:24%"><col style="width:15%"><col style="width:15%"></colgroup>
+          <thead class="govuk-table__head"><tr class="govuk-table__row">
+            <th scope="col" class="govuk-table__header">Notice ID</th>
+            <th scope="col" class="govuk-table__header">Site address</th>
+            <th scope="col" class="govuk-table__header">${isClosed ? 'Response sent' : 'Respond by'}</th>
+            <th scope="col" class="govuk-table__header"><abbr title="Initial notice">IN</abbr> check</th>
+            <th scope="col" class="govuk-table__header"><abbr title="Building safety levy">BSL</abbr> check</th>
+          </tr></thead>
+          <tbody class="govuk-table__body">${body}</tbody>
+        </table></div>` : (isClosed ? '' : '<p class="govuk-body">There are no open notices.</p>');
+
+  main.innerHTML = `
+    <h1 class="govuk-heading-l">Initial notices</h1>
+    <div class="govuk-tabs">
+      <ul class="govuk-tabs__list">${tabItem('open','Open',open.length)}${tabItem('closed','Closed')}</ul>
+      <div class="govuk-tabs__panel">
+        ${searchBlock}${summary}${table}${pager}
+      </div>
+    </div>`;
+  document.title = `${isClosed ? (closedQuery ? 'Search results – ' : '') + 'Closed' : 'Open'} initial notices${isClosed && closedPage > 1 ? ` (page ${closedPage})` : ''} – Building control`;
+
+  if (isClosed){
+    initTypeahead(closed);
+    document.getElementById('closed-search').addEventListener('submit', e => {
+      e.preventDefault();
+      closedQuery = document.getElementById('q').value.trim();
+      closedPage = 1;
+      listPage('closed');
+      document.querySelector('[role=status]').focus?.();
+    });
+    const clear = document.getElementById('clear-search');
+    if (clear) clear.addEventListener('click', e => { e.preventDefault(); closedQuery = ''; closedPage = 1; listPage('closed'); document.getElementById('q').focus(); });
+    main.querySelectorAll('[data-page]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      closedPage = Number(a.dataset.page);
+      listPage('closed');
+      const t = document.getElementById('closed-search');
+      t.scrollIntoView({block:'start'});
+      const first = document.querySelector('#case-table tbody a');
+      if (first) first.focus({preventScroll:true});
+    }));
+  }
+}
+
+/* ---------- case / status page ---------- */
+function casePage(c){
+  const closed = !!c.responseSent;
+  const banner = flash ? `
+    <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="banner-title" data-module="govuk-notification-banner">
+      <div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="banner-title">Success</h2></div>
+      <div class="govuk-notification-banner__content">
+        <h3 class="govuk-notification-banner__heading">${esc(flash.heading)}</h3>
+        ${flash.body ? `<p class="govuk-body">${esc(flash.body)}</p>` : ''}
+      </div>
+    </div>` : '';
+  flash = null;
+
+  const DONE = {valid:'Approved', invalid:'Rejected', 'notice-invalid':'Marked invalid'};
+  const task = (key, name, href) => {
+    const s = c.checks[key];
+    if (s.status === 'not-needed') return `<li class="govuk-task-list__item">
+      <div class="govuk-task-list__name-and-hint"><div>${name}</div></div>
+      <div class="govuk-task-list__status govuk-task-list__status--cannot-start-yet" id="${key}-status">Not needed</div>
+    </li>`;
+    const hintText = s.by ? `${DONE[s.status]} by ${esc(s.by)}, ${fmtDate(s.at)}` : (key === 'in' ? 'Check the notice details' : 'Check the levy information');
+    const hint = hintText ? `<div id="${key}-hint" class="govuk-task-list__hint">${hintText}</div>` : '';
+    return `<li class="govuk-task-list__item govuk-task-list__item--with-link">
+      <div class="govuk-task-list__name-and-hint">
+        <a class="govuk-link govuk-task-list__link" href="${href}" aria-describedby="${hintText ? key + '-hint ' : ''}${key}-status">${name}</a>
+        ${hint}
+      </div>
+      <div class="govuk-task-list__status" id="${key}-status">${tag(s.status)}</div>
+    </li>`;
+  };
+
+  const log = [...c.log].sort((a,b) => b.at - a.at).map(e => `
+    <tr class="govuk-table__row">
+      <td class="govuk-table__cell" style="white-space:nowrap">${fmtDate(e.at)}<br><span class="govuk-body-s" style="color:#505a5f">${fmtTime(e.at)}</span></td>
+      <td class="govuk-table__cell">${esc(e.who)}</td>
+      <td class="govuk-table__cell">${esc(e.what)}</td>
+    </tr>`).join('');
+
+  main.innerHTML = `
+    <a href="#${closed ? 'closed' : 'open'}" class="govuk-back-link">Back</a>
+    ${banner}
+    <span class="govuk-caption-l" style="margin-bottom:4px">${esc(c.id)}</span>
+    <h1 class="govuk-heading-l">${esc(addressFull(c))}</h1>
+    ${closed ? `<div class="govuk-inset-text"><p class="govuk-body govuk-!-margin-bottom-0">Response sent to ${esc(c.rbca.name)} on ${fmtDate(c.responseSent)}.</p><strong class="govuk-tag ${OUTCOMES[overall(c)][1]} days">${outcome(c)}</strong></div>` : ''}
+    <dl class="govuk-summary-list govuk-!-margin-bottom-9">
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Received</dt><dd class="govuk-summary-list__value">${fmtDate(c.received)}</dd></div>
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Respond by</dt><dd class="govuk-summary-list__value">${fmtDate(expiryOf(c))}${closed ? '' : urgency(c)}</dd></div>
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Submitted by</dt><dd class="govuk-summary-list__value">${esc(c.rbca.name)}</dd></div>
+    </dl>
+
+    <h2 class="govuk-heading-m" style="margin-bottom:12px">Checks</h2>
+    <ul class="govuk-task-list govuk-!-margin-bottom-9">
+      ${task('in', 'Initial notice check', `#notice-${slug(c)}`)}
+      ${task('bsl', 'Building safety levy check', `#levy-${slug(c)}`)}
+    </ul>
+
+    <h2 class="govuk-heading-m">History</h2>
+    <div class="table-wrap"><table class="govuk-table">
+      <caption class="govuk-table__caption govuk-visually-hidden">History of this notice, newest first</caption>
+      <thead class="govuk-table__head"><tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Date</th>
+        <th scope="col" class="govuk-table__header">By</th>
+        <th scope="col" class="govuk-table__header">What happened</th>
+      </tr></thead>
+      <tbody class="govuk-table__body">${log}</tbody>
+    </table></div>`;
+  document.title = `${c.id} ${addressFull(c)} – Building control`;
+}
+
+/* ---------- initial notice details page ---------- */
+function card(title, rows){
+  return `<div class="govuk-summary-card">
+    <div class="govuk-summary-card__title-wrapper"><h3 class="govuk-summary-card__title">${title}</h3></div>
+    <div class="govuk-summary-card__content"><dl class="govuk-summary-list">
+      ${rows.filter(Boolean).map(([k,v]) => `<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">${k}</dt><dd class="govuk-summary-list__value">${v}</dd></div>`).join('')}
+    </dl></div>
+  </div>`;
+}
+const NG = '<span style="color:#505a5f">Not given</span>';
+const party = p => p ? `${esc(p.name)}<br>${esc(p.address)}` : 'Not given';
+
+function noticePage(c){
+  const s = c.checks.in;
+  const closed = !!c.responseSent;
+  const otherDone = c.checks.bsl.status !== 'not-started';
+  const DECISION_OF = {valid:'approved', invalid:'rejected', 'notice-invalid':'invalid'};
+  const st = formState && formState.id === c.id ? formState
+    : {decision: DECISION_OF[s.status] || '', reasonRejected: s.status === 'invalid' ? s.reason : '', reasonInvalid: s.status === 'notice-invalid' ? s.reason : '', errors:{}};
+  const errs = st.errors || {};
+  const errList = Object.entries(errs);
+  const rbca = c.rbca;
+
+  /* every field in the exploratory Initial Notice schema is shown, modules 1 to 11 in order.
+     Anything the RBCA hasn't given shows "Not given", so officers can tell "empty" from "missing". */
+  const opt = v => v == null || v === '' ? NG : v;
+  const partyRows = p => [
+    ['Name', opt(p && esc(p.name))],
+    ['Address', opt(p && esc(p.address))],
+    ['Email', opt(p && p.email && esc(p.email))],
+    ['Telephone', opt(p && p.phone && esc(p.phone))]
+  ];
+  const PLANNING_PERMISSION = {Granted:'Granted', 'Not granted':'Not granted'};
+  const notice = [
+    card('1. Notice details', [
+      ['Notice reference', esc(c.id)],
+      ['Notice date', fmtDate(c.received)],
+      ['Legislative basis', 'Section 47, Building Act 1984'],
+      ['Regulations', 'Registered Building Control Approvers (England) 2024'],
+      ['Local authority', 'London Borough of Lambeth (E09000022)']
+    ]),
+    card('2. Site', [
+      ['Address', `${esc(c.site.number)} ${esc(c.site.street)}<br>${esc(c.site.town)}<br>${esc(c.site.postcode)}`],
+      [(c.site.uprns || [c.site.uprn]).length > 1 ? 'UPRNs' : 'UPRN', (c.site.uprns || [c.site.uprn]).map(esc).join('<br>')]
+    ]),
+    card('3. Description of works', [
+      ['Summary', esc(c.work.summary)],
+      ['Type of work', esc(c.work.type)],
+      ['Use of building', esc(c.work.use)],
+      ['Higher-risk building', yesNo(c.work.hrb)],
+      ['New dwelling', yesNo(c.work.newDwelling)],
+      ['Minor work', opt(c.work.minor == null ? null : yesNo(c.work.minor))]
+    ]),
+    card('4. Building control approver', [
+      ['RBCA reference', esc(rbca.reg)],
+      ['Name', esc(rbca.name)],
+      ['Address', esc(rbca.address)],
+      ['Registration number', esc(rbca.regNo)],
+      ['Email', esc(rbca.email)],
+      ['Phone', opt(rbca.phone && esc(rbca.phone))],
+      ['Registered for this scope of work', 'Yes'],
+      ['No financial interest declared', 'Yes']
+    ]),
+    card('5. Dutyholders: person intending to carry out the work', partyRows(c.person)),
+    card('5. Dutyholders: client', partyRows(c.client)),
+    card('5. Dutyholders: principal contractor', partyRows(c.contractor)),
+    card('6. Statutory statements', [
+      ['Local enactments', esc(c.statements.localEnactments)],
+      ['Optional requirements', opt(c.statements.optional && esc(c.statements.optional))],
+      ['Planning permission', opt(c.statements.planning && esc(PLANNING_PERMISSION[c.statements.planning] || c.statements.planning))],
+      ['Public electronic communications network', opt(c.statements.comms && esc(c.statements.comms))],
+      ['Exemption under regulation 44ZB', opt(c.statements.ex44ZB == null ? null : yesNo(c.statements.ex44ZB))],
+      ['Exemption under regulation 44ZC', opt(c.statements.ex44ZC == null ? null : yesNo(c.statements.ex44ZC))],
+      ['Fire Safety Order applies', yesNo(c.statements.fso)]
+    ]),
+    card('7. Drainage and sewerage', [
+      ['New drain connection', yesNo(c.drainage.newConnection)],
+      ['Sewer connection details', opt(c.drainage.details && esc(c.drainage.details))],
+      ['Discharge proposals', opt(c.drainage.discharge && esc(c.drainage.discharge))],
+      ['Sewer consultation needed', yesNo(c.drainage.consultation)]
+    ]),
+    card('8. Start of work', [
+      ['Proposed start date', fmtDate(c.start.date)],
+      ['Work making up the first 15%', opt(c.start.fifteen && esc(c.start.fifteen))]
+    ]),
+    card('9. Consultations', [
+      ['Fire authority consultation needed', yesNo(c.consult.fireReq)],
+      ['Fire authority will be consulted', yesNo(c.consult.fireDone)],
+      ['Sewerage undertaker consultation needed', yesNo(c.consult.sewerReq)],
+      ['Sewerage undertaker will be consulted', yesNo(c.consult.sewerDone)]
+    ]),
+    card('10. Declarations', [
+      ['Approver aware of its obligations', 'Yes'],
+      ['Approver registered for this scope of work', 'Yes'],
+      ['Not a higher-risk building', 'Yes'],
+      ['Approval on the register confirmed', 'Yes']
+    ]),
+    card('11. Signatures', [
+      ['Signed for the approver by', esc(rbca.signatory)],
+      ['Approver signature date', fmtDate(c.received)],
+      ['Signed for the client by', opt(c.client && c.client.signatory && esc(c.client.signatory))],
+      ['Client signature date', opt(c.client && c.client.signatory ? fmtDate(c.received) : null)]
+    ])
+  ].join('');
+
+  const FIELD_ID = {decision:'decision-approved', reasonRejected:'reason-rejected', reasonInvalid:'reason-invalid'};
+  const errorSummary = errList.length ? `
+    <div class="govuk-error-summary" data-module="govuk-error-summary" tabindex="-1" id="error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">
+          ${errList.map(([k,v]) => `<li><a href="#${FIELD_ID[k]}">${v}</a></li>`).join('')}
+        </ul></div>
+      </div>
+    </div>` : '';
+
+  const reasonField = (key, id, label) => `
+    <div class="govuk-form-group${errs[key] ? ' govuk-form-group--error' : ''}">
+      <label class="govuk-label govuk-label--s" for="${id}">${label}</label>
+      <div id="${id}-hint" class="govuk-hint">${esc(rbca.name)} will see this.</div>
+      ${errs[key] ? `<p id="${id}-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> ${errs[key]}</p>` : ''}
+      <textarea class="govuk-textarea${errs[key] ? ' govuk-textarea--error' : ''}" id="${id}" name="${id}" rows="8" aria-describedby="${id}-hint${errs[key] ? ` ${id}-error` : ''}">${esc(st[key])}</textarea>
+    </div>`;
+  const radio = (value, label, reveal) => `
+    <div class="govuk-radios__item">
+      <input class="govuk-radios__input" id="decision-${value}" name="decision" type="radio" value="${value}"${reveal ? ` aria-controls="reveal-${value}" aria-expanded="${st.decision === value}"` : ''}${st.decision === value ? ' checked' : ''}>
+      <label class="govuk-label govuk-radios__label" for="decision-${value}">${label}</label>
+    </div>
+    ${reveal ? `<div class="govuk-radios__conditional${st.decision === value ? '' : ' govuk-radios__conditional--hidden'}" id="reveal-${value}">${reveal}</div>` : ''}`;
+
+  const DECISION_LABEL = {valid:'Approved', invalid:'Rejected', 'notice-invalid':'Invalid'};
+  const decisionForm = closed ? `
+    <dl class="govuk-summary-list">
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Decision</dt><dd class="govuk-summary-list__value">${tag(s.status)}</dd></div>
+      ${s.by ? `<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Reviewed by</dt><dd class="govuk-summary-list__value">${esc(s.by)}, ${fmtDate(s.at)}</dd></div>` : ''}
+      ${s.reason ? `<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Reason</dt><dd class="govuk-summary-list__value">${esc(s.reason)}</dd></div>` : ''}
+    </dl>
+` : `
+    <form id="decision" novalidate>
+      <div class="govuk-form-group${errs.decision ? ' govuk-form-group--error' : ''}">
+        <fieldset class="govuk-fieldset"${errs.decision ? ' aria-describedby="decision-error"' : ''}>
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--m"><h2 class="govuk-fieldset__heading">Is the initial notice acceptable?</h2></legend>
+          ${errs.decision ? `<p id="decision-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> ${errs.decision}</p>` : ''}
+          <div class="govuk-radios" data-module="govuk-radios">
+            ${radio('approved', 'Approved')}
+            ${radio('rejected', 'Rejected', reasonField('reasonRejected', 'reason-rejected', 'Why is it being rejected?'))}
+            ${radio('invalid', 'Invalid', reasonField('reasonInvalid', 'reason-invalid', 'Why is it invalid?'))}
+          </div>
+        </fieldset>
+      </div>
+      <div id="next-step"></div>
+    </form>`;
+
+  main.innerHTML = `
+    <a href="#case-${slug(c)}" class="govuk-back-link">Back</a>
+    ${errorSummary}
+    <div class="govuk-grid-row"><div class="govuk-grid-column-full">
+      <span class="govuk-caption-l" style="margin-bottom:4px">${esc(c.id)} · ${esc(addressFull(c))}</span>
+      <h1 class="govuk-heading-l">Initial notice check</h1>
+    </div></div>
+
+    <h2 class="govuk-heading-m govuk-!-margin-top-6">Notice as submitted</h2>
+    ${notice}
+
+    <div class="govuk-grid-row govuk-!-margin-top-6"><div class="govuk-grid-column-two-thirds">${decisionForm}</div></div>`;
+  document.title = `${errList.length ? 'Error: ' : ''}Initial notice check – ${c.id} – Building control`;
+
+  if (!closed){
+    const form = document.getElementById('decision');
+    /* what happens next depends on the choice: Invalid skips the BSL check, so it can always be sent now */
+    const nextStep = () => {
+      const d = (form.querySelector('input[name=decision]:checked') || {}).value || '';
+      const el = document.getElementById('next-step');
+      if (d === 'invalid') el.innerHTML = `<p class="govuk-body">An invalid notice does not need a building safety levy check. ${esc(rbca.name)} will be told the notice is invalid, with your reason.</p>
+        <button type="submit" class="govuk-button" data-module="govuk-button">Send response</button>`;
+      else if (otherDone) el.innerHTML = `<p class="govuk-body">The building safety levy check is done, so the response can be sent now. ${esc(rbca.name)} will be told the notice is approved if both checks are approved, or rejected with your reasons if either is not.</p>
+        <button type="submit" class="govuk-button" data-module="govuk-button">Send response</button>`;
+      else el.innerHTML = `<p class="govuk-body">Your answer will be saved. The response will be sent to ${esc(rbca.name)} once the building safety levy check is complete.</p>
+        <button type="submit" class="govuk-button" data-module="govuk-button">Save</button>`;
+    };
+    nextStep();
+    form.addEventListener('change', e => {
+      if (e.target.name !== 'decision') return;
+      form.querySelectorAll('.govuk-radios__conditional').forEach(r => {
+        const on = r.id === `reveal-${e.target.value}`;
+        r.classList.toggle('govuk-radios__conditional--hidden', !on);
+        const input = document.getElementById(r.id.replace('reveal-', 'decision-'));
+        if (input) input.setAttribute('aria-expanded', String(on));
+      });
+      nextStep();
+    });
+    form.addEventListener('submit', e => { e.preventDefault(); submitNotice(c, form); });
+  }
+  if (errList.length){
+    const es = document.getElementById('error-summary');
+    es.focus();
+    es.querySelectorAll('a').forEach(a => a.addEventListener('click', ev => {
+      ev.preventDefault();
+      const el = document.getElementById(a.getAttribute('href').slice(1));
+      if (el){ el.scrollIntoView({block:'center'}); el.focus(); }
+    }));
+  }
+  formState = null;
+}
+
+function submitNotice(c, form){
+  const decision = (form.querySelector('input[name=decision]:checked') || {}).value || '';
+  const reasonRejected = form.querySelector('#reason-rejected').value.trim();
+  const reasonInvalid = form.querySelector('#reason-invalid').value.trim();
+  const errors = {};
+  if (!decision) errors.decision = 'Select whether the initial notice is approved, rejected or invalid';
+  if (decision === 'rejected' && !reasonRejected) errors.reasonRejected = 'Enter why the initial notice is being rejected';
+  if (decision === 'invalid' && !reasonInvalid) errors.reasonInvalid = 'Enter why the initial notice is invalid';
+  if (Object.keys(errors).length){
+    formState = {id:c.id, decision, reasonRejected, reasonInvalid, errors};
+    noticePage(c); window.scrollTo(0,0); return;
+  }
+  const now = new Date();
+  const status = {approved:'valid', rejected:'invalid', invalid:'notice-invalid'}[decision];
+  const reason = decision === 'rejected' ? reasonRejected : decision === 'invalid' ? reasonInvalid : '';
+  Object.assign(c.checks.in, {status, reason, by:ME, at:now});
+  const word = {approved:'approved', rejected:'rejected', invalid:'invalid'}[decision];
+  c.log.push({at:now, who:ME, what:`Initial notice check marked as ${word}` + (reason ? `: ${reason}` : '') + (decision === 'invalid' && c.checks.bsl.status === 'not-started' ? '. Building safety levy check not needed' : '')});
+  if (decision === 'invalid' && c.checks.bsl.status === 'not-started') c.checks.bsl.status = 'not-needed';
+  if (c.checks.bsl.status !== 'not-started'){
+    const sent = new Date(now.getTime() + 1000);
+    c.responseSent = sent;
+    c.log.push({at:sent, who:ME, what:`Response sent to ${c.rbca.name}: ${outcome(c).toLowerCase()}`});
+    flash = {heading:`Response sent to ${c.rbca.name}`, body:`Outcome: ${outcome(c)}.`};
+  } else {
+    flash = {heading:'Initial notice check saved', body:'The response will be sent once the building safety levy check is complete.'};
+  }
+  location.hash = `case-${slug(c)}`;
+}
+
+/* ---------- BSL details page ---------- */
+/* sample levy information (application stage), following the exploratory BSL schema */
+const LEVY = {
+  'IN-2026-0418': {client:{name:'Rachel Okoye', address:'27 Acre Lane, London SW2 5SP', phone:'07700 900141'},
+                   planning:{required:false, status:'prior-approval-satisfied', refs:[{ref:'26/01422/PAHHE', months:4}], priorHow:'Prior approval for a larger home extension given by the council. No objections from neighbours.'}},
+  'IN-2026-0421': {client:{name:'Effra Lettings Ltd', address:'5 Effra Parade, London SW2 1PS', phone:'020 7946 0233', email:'office@effra-lettings.example'}},
+  'IN-2026-0425': {client:{name:'Coldharbour Developments Ltd', address:'Suite 2, 60 Borough High Street, London SE1 1XF', phone:'020 7946 0512', email:'levy@coldharbour-dev.example'},
+                   planning:{required:true, status:'permission-granted', refs:[{ref:'26/01873/FUL', months:3}]}, major:'not-major', dwellings:4},
+  'IN-2026-0427': {client:{name:'James Whitmore', address:'5 Stockwell Park Crescent, London SW9 0DQ', phone:'07700 900388'}},
+  'IN-2026-0430': {client:{name:'Herne Hill Coffee Co Ltd', address:'88 Railton Road, London SE24 0LD', phone:'020 7946 0871', email:'hello@hhcoffee.example'},
+                   planning:{required:true, status:'permission-granted', refs:[{ref:'26/02210/FUL', months:2}]}, major:'not-major', dwellings:0},
+  'IN-2026-0433': {planning:{required:true, status:'application-made', refs:[{ref:'26/03011/HSE'}]}, major:'not-major'}
+};
+const levyOf = c => {
+  const l = LEVY[c.id] || {};
+  const n = parseInt(c.id.slice(-4), 10);
+  return {
+    ref: `${(n * 2654435761 >>> 0).toString(16).padStart(8,'0')}-4c1d-9a77-${String(n).padStart(4,'0')}-2e5b0c9d1f42`,
+    client: l.client || (c.client ? {...c.client, phone:'07700 900512'} : {name:'Sample Client', address:addressFull(c), phone:'07700 900000'}),
+    planning: l.planning || null,
+    major: l.major || null,
+    dwellings: l.dwellings ?? (c.work.newDwelling ? 4 : 0),
+    pbsa: l.pbsa ?? null,
+    updated: !!l.updated,
+    buildings: l.buildings || [],
+    previous: l.previous || []
+  };
+};
+const ROUTE_LABEL = {'rbca-initial-notice':'RBCA initial notice'};
+const PLANNING_LABEL = {
+  'permission-granted':'Permission granted',
+  'application-made':'Application made, not yet decided',
+  'application-not-made':'Application not yet made',
+  'prior-approval-satisfied':'Prior approval satisfied',
+  'prior-approval-application-made':'Prior approval application made, not yet decided',
+  'prior-approval-application-not-made':'Prior approval application not yet made'
+};
+const NOTICE_TYPE_LABEL = {'levy-liability-notice':'Levy liability notice', 'notice-of-no-charge':'Notice of no charge'};
+const MAJOR_LABEL = {'is-major':'Yes', 'part-of-wider-major-development':'Part of a wider major development', 'not-major':'No'};
+
+function levyPage(c){
+  const s = c.checks.bsl;
+  const rbca = c.rbca;
+  const closed = !!c.responseSent;
+  const notNeeded = s.status === 'not-needed';
+  const inDone = c.checks.in.status !== 'not-started';
+  const L = levyOf(c);
+  const st = formState && formState.id === c.id && formState.page === 'levy' ? formState
+    : {decision: s.status === 'valid' ? 'approved' : s.status === 'invalid' ? 'rejected' : '', reason: s.status === 'invalid' ? s.reason : '', errors:{}};
+  const errs = st.errors || {};
+  const errList = Object.entries(errs);
+  const FIELD_ID = {decision:'levy-approved', reason:'levy-reason'};
+  const P = L.planning || {required:false, status:null, refs:[]};
+  const decided = months => { const d = new Date(c.received); d.setMonth(d.getMonth() - months); return d; };
+  /* every field in the BSL application-stage schema is shown, modules 1 to 7 in order.
+     Anything the RBCA hasn't given shows "Not given", so officers can tell "empty" from "missing". */
+  const val = v => v == null || v === '' ? NG : v;
+  const cards = [
+    card('1. Levy information', [
+      ['Levy information reference', esc(L.ref)],
+      ['Application reference', esc(c.id)],
+      ['Building control route', ROUTE_LABEL['rbca-initial-notice']],
+      ['Submission date', fmtDate(c.received)],
+      ['Updated application', yesNo(!!L.updated)]
+    ]),
+    card('2. Site and named client', [
+      ['Site address', esc(addressFull(c))],
+      ['Named client', esc(L.client.name)],
+      ['Client address', esc(L.client.address)],
+      ['Client telephone', esc(L.client.phone)],
+      ['Client email', val(L.client.email && esc(L.client.email))]
+    ]),
+    card('3. Planning status', [
+      ['Planning permission required', yesNo(P.required)],
+      ['Development consent order required', 'No'],
+      ['Planning status', val(P.status && PLANNING_LABEL[P.status])],
+      [P.refs.length > 1 ? 'Planning references' : 'Planning reference', val(P.refs.map(r =>
+        `${esc(r.ref)}<br>London Borough of Lambeth<br>${r.months != null ? `Decided ${fmtDate(decided(r.months))}` : 'Decision date not given'}${r.phase ? `<br>Phase: ${esc(r.phase)}` : ''}`).join('<br><br>'))],
+      ['How prior approval was satisfied', val(P.priorHow && esc(P.priorHow))]
+    ]),
+    card('4. Major residential development', [
+      ['Major residential development', val(L.major && MAJOR_LABEL[L.major])]
+    ]),
+    card('5. Dwellings and bedspaces', [
+      ['Number of dwellings', String(L.dwellings)],
+      ['Student accommodation bedspaces', val(L.pbsa != null ? String(L.pbsa) : null)]
+    ]),
+    card('6. Local authority areas', [
+      ['Buildings', val((L.buildings || []).map(b => `${esc(b.ref)}<br>${esc(b.la)}${b.notes ? `<br>${esc(b.notes)}` : ''}`).join('<br><br>'))]
+    ]),
+    card('7. Previous levy notices', [
+      ['Previous notices', val((L.previous || []).map(n => `${esc(NOTICE_TYPE_LABEL[n.type])}<br>${esc(n.ref)}<br>Given ${fmtDate(new Date(n.date))}${n.notes ? `<br>${esc(n.notes)}` : ''}`).join('<br><br>'))]
+    ])
+  ].join('');
+
+  const errorSummary = errList.length ? `
+    <div class="govuk-error-summary" data-module="govuk-error-summary" tabindex="-1" id="error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">
+          ${errList.map(([k,v]) => `<li><a href="#${FIELD_ID[k]}">${v}</a></li>`).join('')}
+        </ul></div>
+      </div>
+    </div>` : '';
+
+  const nextStep = inDone
+    ? `<p class="govuk-body">The initial notice check is done, so the response can be sent now. ${esc(rbca.name)} will be told the notice is approved if both checks are approved, or rejected with your reasons if either is not.</p>
+       <button type="submit" class="govuk-button" data-module="govuk-button">Send response</button>`
+    : `<p class="govuk-body">Your answer will be saved. The response will be sent to ${esc(rbca.name)} once the initial notice check is complete.</p>
+       <button type="submit" class="govuk-button" data-module="govuk-button">Save</button>`;
+
+  const decision = notNeeded ? `
+    <div class="govuk-inset-text">This check is not needed because the initial notice is invalid.</div>`
+  : closed ? `
+    <dl class="govuk-summary-list">
+      <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Decision</dt><dd class="govuk-summary-list__value">${tag(s.status)}</dd></div>
+      ${s.by ? `<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Reviewed by</dt><dd class="govuk-summary-list__value">${esc(s.by)}, ${fmtDate(s.at)}</dd></div>` : ''}
+      ${s.reason ? `<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Reason</dt><dd class="govuk-summary-list__value">${esc(s.reason)}</dd></div>` : ''}
+    </dl>
+` : `
+    <form id="levy-decision" novalidate>
+      <div class="govuk-form-group${errs.decision ? ' govuk-form-group--error' : ''}">
+        <fieldset class="govuk-fieldset"${errs.decision ? ' aria-describedby="levy-decision-error"' : ''}>
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--m"><h2 class="govuk-fieldset__heading">Is the levy information acceptable?</h2></legend>
+          ${errs.decision ? `<p id="levy-decision-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> ${errs.decision}</p>` : ''}
+          <div class="govuk-radios" data-module="govuk-radios">
+            <div class="govuk-radios__item">
+              <input class="govuk-radios__input" id="levy-approved" name="levy" type="radio" value="approved"${st.decision === 'approved' ? ' checked' : ''}>
+              <label class="govuk-label govuk-radios__label" for="levy-approved">Approved</label>
+            </div>
+            <div class="govuk-radios__item">
+              <input class="govuk-radios__input" id="levy-rejected" name="levy" type="radio" value="rejected" aria-controls="levy-reveal" aria-expanded="${st.decision === 'rejected'}"${st.decision === 'rejected' ? ' checked' : ''}>
+              <label class="govuk-label govuk-radios__label" for="levy-rejected">Rejected</label>
+            </div>
+            <div class="govuk-radios__conditional${st.decision === 'rejected' ? '' : ' govuk-radios__conditional--hidden'}" id="levy-reveal">
+              <div class="govuk-form-group${errs.reason ? ' govuk-form-group--error' : ''}">
+                <label class="govuk-label govuk-label--s" for="levy-reason">Why is it being rejected?</label>
+                <div id="levy-reason-hint" class="govuk-hint">${esc(rbca.name)} will see this.</div>
+                ${errs.reason ? `<p id="levy-reason-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> ${errs.reason}</p>` : ''}
+                <textarea class="govuk-textarea${errs.reason ? ' govuk-textarea--error' : ''}" id="levy-reason" name="levy-reason" rows="8" aria-describedby="levy-reason-hint${errs.reason ? ' levy-reason-error' : ''}">${esc(st.reason)}</textarea>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+      ${nextStep}
+    </form>`;
+
+  main.innerHTML = `
+    <a href="#case-${slug(c)}" class="govuk-back-link">Back</a>
+    ${errorSummary}
+    <div class="govuk-grid-row"><div class="govuk-grid-column-full">
+      <span class="govuk-caption-l" style="margin-bottom:4px">${esc(c.id)} · ${esc(addressFull(c))}</span>
+      <h1 class="govuk-heading-l">Building safety levy check</h1>
+    </div></div>
+
+    <h2 class="govuk-heading-m govuk-!-margin-top-6">Levy information as submitted</h2>
+    ${cards}
+
+    <div class="govuk-grid-row govuk-!-margin-top-6"><div class="govuk-grid-column-two-thirds">${decision}</div></div>`;
+  document.title = `${errList.length ? 'Error: ' : ''}Building safety levy check – ${c.id} – Building control`;
+
+  const form = document.getElementById('levy-decision');
+  if (form){
+    form.addEventListener('change', e => {
+      if (e.target.name !== 'levy') return;
+      const on = e.target.value === 'rejected';
+      document.getElementById('levy-reveal').classList.toggle('govuk-radios__conditional--hidden', !on);
+      document.getElementById('levy-rejected').setAttribute('aria-expanded', String(on));
+    });
+    form.addEventListener('submit', e => { e.preventDefault(); submitLevy(c, form); });
+  }
+  if (errList.length){
+    const es = document.getElementById('error-summary');
+    es.focus();
+    es.querySelectorAll('a').forEach(a => a.addEventListener('click', ev => {
+      ev.preventDefault();
+      const el = document.getElementById(a.getAttribute('href').slice(1));
+      if (el){ el.scrollIntoView({block:'center'}); el.focus(); }
+    }));
+  }
+  formState = null;
+}
+
+function submitLevy(c, form){
+  const decision = (form.querySelector('input[name=levy]:checked') || {}).value || '';
+  const reason = form.querySelector('#levy-reason').value.trim();
+  const errors = {};
+  if (!decision) errors.decision = 'Select whether the levy information is approved or rejected';
+  if (decision === 'rejected' && !reason) errors.reason = 'Enter why the levy information is being rejected';
+  if (Object.keys(errors).length){
+    formState = {id:c.id, page:'levy', decision, reason, errors};
+    levyPage(c); window.scrollTo(0,0); return;
+  }
+  const now = new Date();
+  const status = decision === 'approved' ? 'valid' : 'invalid';
+  Object.assign(c.checks.bsl, {status, reason: status === 'invalid' ? reason : '', by:ME, at:now});
+  c.log.push({at:now, who:ME, what:`Building safety levy check marked as ${decision}` + (status === 'invalid' ? `: ${reason}` : '')});
+  if (c.checks.in.status !== 'not-started'){
+    const sent = new Date(now.getTime() + 1000);
+    c.responseSent = sent;
+    c.log.push({at:sent, who:ME, what:`Response sent to ${c.rbca.name}: ${outcome(c).toLowerCase()}`});
+    flash = {heading:`Response sent to ${c.rbca.name}`, body:`Outcome: ${outcome(c)}.`};
+  } else {
+    flash = {heading:'Building safety levy check saved', body:'The response will be sent once the initial notice check is complete.'};
+  }
+  location.hash = `case-${slug(c)}`;
+}
+
+/* ---------- routing ---------- */
+function notFound(){
+  main.innerHTML = `<h1 class="govuk-heading-l">Page not found</h1><p class="govuk-body"><a class="govuk-link" href="#open">Go to initial notices</a></p>`;
+}
+function route(){
+  const h = decodeURIComponent(location.hash.slice(1));
+  main.classList.toggle('narrow', !(!h || h === 'open' || h === 'closed' || h === 'main-content'));
+  let m;
+  if (!h || h === 'open') listPage('open');
+  else if (h === 'closed') listPage('closed');
+  else if ((m = h.match(/^case-(.+)$/)) && findCase(m[1])) casePage(findCase(m[1]));
+  else if ((m = h.match(/^notice-(.+)$/)) && findCase(m[1])) noticePage(findCase(m[1]));
+  else if ((m = h.match(/^levy-(.+)$/)) && findCase(m[1])) levyPage(findCase(m[1]));
+  else if (h === 'main-content') return;
+  else notFound();
+  if (!document.querySelector('#error-summary')) window.scrollTo(0,0);
+}
+window.addEventListener('hashchange', route);
+route();
+}
+</script>
+</body>
+</html>
