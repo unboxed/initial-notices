@@ -12,7 +12,8 @@ body.govuk-template__body{font-family:arial,sans-serif}
 /* wider page grid so the case list table has more room; other pages keep the standard 960px reading width */
 .govuk-width-container{max-width:min(1200px,calc(100% - 30px))}
 @media (min-width:641px){.govuk-width-container{max-width:min(1200px,calc(100% - 60px))}}
-.govuk-main-wrapper.narrow{max-width:960px}
+.govuk-width-container.narrow{max-width:min(960px,calc(100% - 30px))}
+@media (min-width:641px){.govuk-width-container.narrow{max-width:min(960px,calc(100% - 60px))}}
 .search-row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
 .q-wrap{flex:0 1 30em}
 .table-wrap{overflow-x:auto}
@@ -892,7 +893,7 @@ function notFound(){
 }
 function route(){
   const h = decodeURIComponent(location.hash.slice(1));
-  main.classList.toggle('narrow', !(!h || h === 'open' || h === 'closed' || h === 'main-content'));
+  main.parentElement.classList.toggle('narrow', !(!h || h === 'open' || h === 'closed' || h === 'main-content'));
   let m;
   if (!h || h === 'open') listPage('open');
   else if (h === 'closed') listPage('closed');
